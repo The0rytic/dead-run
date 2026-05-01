@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4dbe6b940b97fe245a3daaae51931438, type: 3}
+  m_Name: Maximum Blood
+  m_EditorClassIdentifier: 
+  upgradeName: Maximum Blood
+  description: Max Health tambahan sebesar Health+50
+  icon: {fileID: -775712120450794592, guid: 55693ab38dc8d584da5617b8679f56fa, type: 3}
+  bonusDamage: 0
+  bonusFireRate: 0
+  bonusMoveSpeed: 0
+  bonusHealth: 50
+  bonusPierce: 0
