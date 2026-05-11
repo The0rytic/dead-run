@@ -7,12 +7,16 @@ public class ZombieSpawner : MonoBehaviour
     public GameObject runnerPrefab;
     public GameObject bloaterPrefab;
 
+    [Header("Boss Prefab")]
+    public GameObject bossPrefab; // assign di Inspector
+
     [Header("Spawn Points")]
     public Transform[] leftSpawnPoints;
     public Transform[] rightSpawnPoints;
+    public Transform bossSpawnPoint; // assign titik spawn boss di Inspector
 
     [Header("Spawn Settings")]
-    public int baseMaxZombiesPerWave = 300; // buat testing, sementara nanti diganti
+    public int baseMaxZombiesPerWave = 300;
     public float baseSpawnInterval = 2f;
 
     private Transform player;
@@ -25,8 +29,13 @@ public class ZombieSpawner : MonoBehaviour
     private int zombiesSpawnedThisWave = 0;
     private int zombiesKilledThisWave = 0;
     private int maxZombiesThisWave;
+
     public WaveAnnouncementUI waveUI;
     private bool isGameOver = false;
+
+    // --- State baru untuk boss ---
+    private bool bossSpawned = false;
+    private bool bossAlive = false;
 
     void Start()
     {
@@ -42,16 +51,24 @@ public class ZombieSpawner : MonoBehaviour
 
         gameTimer += Time.deltaTime;
 
-        // Pindah wave hanya kalau semua zombie sudah di-spawn DAN semua sudah mati
-        bool semuaSudahDiSpawn = zombiesSpawnedThisWave >= maxZombiesThisWave;
-        bool semuaSudahMati = zombiesKilledThisWave >= maxZombiesThisWave;
+        bool semuaKrocoSudahDiSpawn = zombiesSpawnedThisWave >= maxZombiesThisWave;
+        bool semuaKrocoSudahMati = zombiesKilledThisWave >= maxZombiesThisWave;
 
-        if (semuaSudahDiSpawn && semuaSudahMati && WordPuzzleManager.Instance.IsCurrentLetterCollected())
+        // Spawn boss kalau semua kroco sudah habis & boss belum di-spawn
+        if (semuaKrocoSudahDiSpawn && semuaKrocoSudahMati && !bossSpawned)
+        {
+            SpawnBoss();
+        }
+
+        // Wave lanjut kalau boss sudah mati (ditangani OnBossDied)
+        // Letter check tetap berlaku
+        if (semuaKrocoSudahDiSpawn && semuaKrocoSudahMati && bossSpawned && !bossAlive
+            && WordPuzzleManager.Instance.IsCurrentLetterCollected())
         {
             NextWave();
         }
 
-        // Spawn zombie selama masih ada sisa kuota wave ini
+        // Spawn kroco selama kuota belum habis
         spawnTimer -= Time.deltaTime;
         if (spawnTimer <= 0f && zombiesSpawnedThisWave < maxZombiesThisWave)
         {
@@ -65,10 +82,13 @@ public class ZombieSpawner : MonoBehaviour
         currentWave = wave;
         zombiesSpawnedThisWave = 0;
         zombiesKilledThisWave = 0;
-        maxZombiesThisWave = baseMaxZombiesPerWave+ (wave * 10); // tiap wave tambah 10 zombie
+        maxZombiesThisWave = baseMaxZombiesPerWave + (wave * 10);
+
+        // Reset state boss tiap wave baru
+        bossSpawned = false;
+        bossAlive = false;
 
         if (wave > 1) WordPuzzleManager.Instance.OnNextWave();
-
         if (waveUI != null) waveUI.ShowWave(wave);
 
         FindObjectOfType<RuneSpawner>().SpawnRunes();
@@ -82,9 +102,41 @@ public class ZombieSpawner : MonoBehaviour
         }
         else
         {
-            isGameOver = true; // tambah ini
-            waveUI.ShowWinScreen(); // tambah ini
+            isGameOver = true;
+            waveUI.ShowWinScreen();
         }
+    }
+
+    void SpawnBoss()
+    {
+        if (bossPrefab == null)
+        {
+            Debug.LogWarning("Boss prefab belum di-assign!");
+            return;
+        }
+
+        Transform spawnPoint = bossSpawnPoint != null ? bossSpawnPoint : GetSpawnPoint();
+        if (spawnPoint == null) return;
+
+        GameObject bossObj = Instantiate(bossPrefab, spawnPoint.position, Quaternion.identity);
+        bossSpawned = true;
+        bossAlive = true;
+
+        // Kasih tau si boss siapa spawner-nya
+        ZombieAI bossScript = bossObj.GetComponent<ZombieAI>();
+        if (bossScript != null)
+        {
+            bossScript.spawner = this;
+        }
+
+        Debug.Log($"Boss wave {currentWave} spawned!");
+    }
+
+    // Dipanggil oleh script BossEnemy saat boss mati
+    public void OnBossDied()
+    {
+        bossAlive = false;
+        Debug.Log($"Boss wave {currentWave} mati!");
     }
 
     void SpawnZombie()
@@ -105,10 +157,7 @@ public class ZombieSpawner : MonoBehaviour
         bool spawnLeft = Random.value > 0.5f;
         Transform[] pool = spawnLeft ? leftSpawnPoints : rightSpawnPoints;
 
-        if (pool == null || pool.Length == 0)
-        {
-            return null;
-        }
+        if (pool == null || pool.Length == 0) return null;
 
         return pool[Random.Range(0, pool.Length)];
     }
@@ -119,34 +168,26 @@ public class ZombieSpawner : MonoBehaviour
 
         switch (currentWave)
         {
-            case 1: // 70% walker, 30% runner
-                if (roll < 0.7f) return walkerPrefab;
-                else return runnerPrefab;
-
-            case 2: // 50% walker, 50% runner
-                if (roll < 0.5f) return walkerPrefab;
-                else return runnerPrefab;
-
-            case 3: // 40% walker, 35% runner, 25% bloater
+            case 1:
+                return roll < 0.7f ? walkerPrefab : runnerPrefab;
+            case 2:
+                return roll < 0.5f ? walkerPrefab : runnerPrefab;
+            case 3:
                 if (roll < 0.40f) return walkerPrefab;
                 else if (roll < 0.75f) return runnerPrefab;
                 else return bloaterPrefab;
-
-            case 4: // 35% walker, 30% runner, 35% bloater
+            case 4:
                 if (roll < 0.35f) return walkerPrefab;
                 else if (roll < 0.65f) return runnerPrefab;
                 else return bloaterPrefab;
-
-            case 5: // 25% walker, 40% runner, 35% bloater
+            case 5:
                 if (roll < 0.25f) return walkerPrefab;
                 else if (roll < 0.65f) return runnerPrefab;
                 else return bloaterPrefab;
-
-            case 6: // 20% walker, 35% runner, 45% bloater
+            case 6:
                 if (roll < 0.20f) return walkerPrefab;
                 else if (roll < 0.55f) return runnerPrefab;
                 else return bloaterPrefab;
-
             default:
                 return walkerPrefab;
         }
@@ -154,7 +195,6 @@ public class ZombieSpawner : MonoBehaviour
 
     float GetSpawnInterval()
     {
-        // spawn makin cepat tiap wave
         return Mathf.Max(baseSpawnInterval - (currentWave * 0.2f), 0.3f);
     }
 
@@ -175,5 +215,12 @@ public class ZombieSpawner : MonoBehaviour
         if (rightSpawnPoints != null)
             foreach (Transform t in rightSpawnPoints)
                 if (t != null) Gizmos.DrawWireSphere(t.position, 0.5f);
+
+        // Gizmo titik spawn boss
+        if (bossSpawnPoint != null)
+        {
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawWireSphere(bossSpawnPoint.position, 1f);
+        }
     }
 }

@@ -6,6 +6,7 @@ public class ZombieAI : MonoBehaviour
     public ZombieType zombieType;
 
     [Header("Stats")]
+    public bool isBoss = false;
     public float speed = 1.5f;
     public int damage = 10;
 
@@ -36,7 +37,7 @@ public class ZombieAI : MonoBehaviour
     private float pathUpdateTimer = 0f;
     private Vector2 cachedDir = Vector2.zero;
 
-    private ZombieSpawner spawner;
+    public ZombieSpawner spawner;
     private PlayerStats playerStats;
 
     private string currentAnim = "";
@@ -88,8 +89,8 @@ public class ZombieAI : MonoBehaviour
 
             case ZombieType.Bloater:
                 prefix = "zombiebesar";
-                speed = 3f;
-                damage = 10;
+                speed = 10f;
+                damage = 90;
                 break;
         }
 
@@ -325,6 +326,7 @@ public class ZombieAI : MonoBehaviour
         anim.Play("mati" + prefix + GetArahAction(dir));
 
         if (spawner != null) spawner.OnZombieDied();
+        if (spawner != null && isBoss) spawner.OnBossDied(); // tambah ini
         if (playerStats != null) playerStats.AddXP(20f);
 
         Destroy(gameObject, 1f);
